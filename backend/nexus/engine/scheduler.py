@@ -629,12 +629,15 @@ class Engine:
             choice = "proceed_with_gap"
         new_key = None
         async with self.db.session() as s:
+            # Two tasks can fail together, so new keys are handed out one mission at a time.
+            await s.get(Mission, m.id, with_for_update=True)
             f = await s.get(Task, failed.id, with_for_update=True)
             assert f
             if choice == "proceed_with_gap":
                 f.gap_accepted = True
             elif choice == "replace":
-                new_key = f"T{max(int(t.key[1:]) for t in tasks) + 1}"
+                keys = (await s.execute(select(Task.key).where(Task.mission_id == m.id))).scalars()
+                new_key = f"T{max(int(k[1:]) for k in keys) + 1}"
                 s.add(
                     Task(
                         mission_id=m.id,
