@@ -231,6 +231,12 @@ class Runtime:
 
     async def _not_done(self, task: Task, out: TaskOutput, ctx: ToolContext) -> str | None:
         """Cheap completion gate, so obvious gaps are fixed before a full verification."""
+        refs = set(CITE.findall(out.report)) | {r for f in out.findings for r in f.sources}
+        if refs and (fake := sorted(refs - await self._source_refs(task.mission_id))):
+            return (
+                f"these are not retrieved sources: {', '.join(fake)[:300]}. Cite only refs returned by a tool, such as "
+                "S1. Name your own files in `files`, and leave a finding's `sources` empty if it has none."
+            )
         if task.capability == "research":
             async with self.db.session() as s:
                 n = (

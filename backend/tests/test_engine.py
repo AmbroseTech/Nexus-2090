@@ -218,6 +218,17 @@ async def test_invalid_plan_is_repaired(sv, provider, start):
     assert "cycle" in [c for c in provider.calls if c["purpose"] == "plan"][1]["messages"][-1]["content"]
 
 
+async def test_own_files_named_as_sources_are_corrected_in_the_same_attempt(db, provider, start, sv):
+    claim = {"claim": "The app works", "sources": ["app.py"]}
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=[finish(findings=[claim]), finish()])
+    mid = await start()
+    t = (await rows(db, Task, mid))[0]
+    assert t.status == "COMPLETED" and t.attempts == 1
+    assert Counter(await types(db, mid))["agent.finish_refused"] == 1
+    retry = [c for c in provider.calls if c["purpose"] == "step"][1]["messages"]
+    assert "not retrieved sources: app.py" in retry[-1]["content"]
+
+
 async def test_loop_guard_and_step_limit(db, provider, start, sv):
     sv.settings.max_steps_per_task = 5
     provider.handlers.update(plan=plan(task("T1", "strategy")), step=use("file_list"))
