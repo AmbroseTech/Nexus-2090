@@ -17,6 +17,7 @@ dependencies = [
   "psutil>=6,<8",
   "beautifulsoup4>=4.12,<5",
   "markdown-it-py>=3,<5",
+  "python-multipart>=0.0.18,<1",
 ]
 
 [project.optional-dependencies]

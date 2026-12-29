@@ -11,6 +11,7 @@ argon2-cffi<26,>=23.1
 psutil<8,>=6
 beautifulsoup4<5,>=4.12
 markdown-it-py<5,>=3
+python-multipart<1,>=0.0.18
 
 [dev]
 pytest<10,>=8

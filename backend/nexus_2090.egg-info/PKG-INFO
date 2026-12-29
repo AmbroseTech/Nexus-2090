@@ -16,6 +16,7 @@ Requires-Dist: argon2-cffi<26,>=23.1
 Requires-Dist: psutil<8,>=6
 Requires-Dist: beautifulsoup4<5,>=4.12
 Requires-Dist: markdown-it-py<5,>=3
+Requires-Dist: python-multipart<1,>=0.0.18
 Provides-Extra: dev
 Requires-Dist: pytest<10,>=8; extra == "dev"
 Requires-Dist: pytest-asyncio<2,>=0.24; extra == "dev"
