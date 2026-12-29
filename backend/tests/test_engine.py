@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from nexus.engine.scheduler import Engine
 from nexus.errors import ModelUnavailable
+from nexus.llm.base import Completion
 from nexus.models import (
     AgentMessageRow,
     Approval,
@@ -216,6 +217,16 @@ async def test_invalid_plan_is_repaired(sv, provider, start):
     mid = await start()
     assert (await sv.engine.mission(mid)).status == "COMPLETED"
     assert "cycle" in [c for c in provider.calls if c["purpose"] == "plan"][1]["messages"][-1]["content"]
+
+
+async def test_cut_off_reply_is_asked_for_in_smaller_pieces(sv, provider, start):
+    cut = Completion('{"rationale": "Writing the whole app', "test-double", "m", 10, 3500, 1, truncated=True)
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=[cut, finish()])
+    mid = await start()
+    assert (await sv.engine.mission(mid)).status == "COMPLETED"
+    retry = [c for c in provider.calls if c["purpose"] == "step"][1]["messages"]
+    assert "cut off" in retry[-1]["content"]
+    assert not any("Writing the whole app" in m["content"] for m in retry)
 
 
 async def test_loop_guard_and_step_limit(db, provider, start, sv):
