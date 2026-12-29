@@ -10,7 +10,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from nexus.api.deps import CurrentUser, Db, Operator, OwnedMission, audit
 from nexus.engine.contracts import Capability, Plan, PlanTask
@@ -23,9 +23,11 @@ from nexus.models import (
     Event,
     Mission,
     ModelCall,
+    Role,
     Source,
     Task,
     ToolCall,
+    User,
     Verification,
     now,
 )
@@ -188,8 +190,12 @@ def sse(sv, token: str, scope: str | None, owner: str, start: int, request: Requ
                 async with sv.db.session() as s:
                     valid = (
                         await s.execute(
-                            select(AuthSession.user_id).where(
-                                AuthSession.token_hash == hash_token(token), AuthSession.expires_at > now()
+                            select(AuthSession.user_id)
+                            .join(User, User.id == AuthSession.user_id)
+                            .where(
+                                AuthSession.token_hash == hash_token(token),
+                                AuthSession.expires_at > now(),
+                                or_(User.id == owner, User.role == Role.ADMIN),
                             )
                         )
                     ).first()
