@@ -26,7 +26,7 @@ from nexus.errors import (
 )
 from nexus.llm.gateway import Gateway
 from nexus.models import Approval, Mission, Task, ToolCall
-from nexus.security import injection_hits, wrap_untrusted
+from nexus.security import injection_hits, workspace_file, wrap_untrusted
 from nexus.tools import registry
 from nexus.tools.base import Tool, ToolContext
 from nexus.tools.registry import TOOLS
@@ -251,7 +251,7 @@ class Runtime:
             cited = set(CITE.findall(out.report)) & await self._source_refs(task.mission_id)
             if len(cited) < 2:
                 return "`report` must cite at least two retrieved sources inline, for example [S1]. Copy real refs."
-        missing = [f for f in out.files if not (ctx.workspace / f).is_file()]
+        missing = [f for f in out.files if not workspace_file(ctx.workspace, f)]
         if missing:
             return f"these files do not exist: {', '.join(missing)}. List only files you wrote with file_write."
         if task.capability == "engineering":

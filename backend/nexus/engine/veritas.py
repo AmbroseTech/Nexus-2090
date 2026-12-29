@@ -13,7 +13,7 @@ from nexus.engine.events import EventBus
 from nexus.errors import ToolFailure
 from nexus.llm.gateway import Gateway
 from nexus.models import Mission, Source, Task, Verification
-from nexus.security import wrap_untrusted
+from nexus.security import workspace_file, wrap_untrusted
 from nexus.tools import registry
 from nexus.tools.base import ToolContext
 
@@ -132,7 +132,7 @@ class Veritas:
                 f"Report has {len(report)} characters and {len(files)} file(s)",
             )
         ]
-        missing = [f for f in files if not (ctx.workspace / f).is_file()]
+        missing = [f for f in files if not workspace_file(ctx.workspace, f)]
         if files:
             checks.append(
                 check(
@@ -221,8 +221,8 @@ class Veritas:
             )
         ]
         for f in files:
-            p = ctx.workspace / f
-            if not p.is_file():
+            p = workspace_file(ctx.workspace, f)
+            if not p:
                 continue
             text = p.read_text("utf-8", "replace")
             if p.suffix == ".py":
@@ -249,10 +249,9 @@ class Veritas:
                 checks.append(check("tests_pass", False, "Python code was delivered without tests"))
             else:
                 asserts = sum(
-                    (ctx.workspace / f).read_text("utf-8", "replace").count("assert")
-                    + (ctx.workspace / f).read_text("utf-8", "replace").count("raises(")
+                    p.read_text("utf-8", "replace").count("assert") + p.read_text("utf-8", "replace").count("raises(")
                     for f in tests
-                    if (ctx.workspace / f).is_file()
+                    if (p := workspace_file(ctx.workspace, f))
                 )
                 checks.append(
                     check("tests_assert", asserts > 0, f"{asserts} assertion(s) in {len(tests)} test file(s)")
@@ -287,8 +286,8 @@ class Veritas:
         sources = await self._sources(mission.id)
         text = out.get("report", "")
         for f in out.get("files", [])[:6]:
-            p = ctx.workspace / f
-            if p.is_file():
+            p = workspace_file(ctx.workspace, f)
+            if p:
                 text += f"\n\nFILE {f}:\n" + p.read_text("utf-8", "replace")
         shown = text[:11000]
         if out.get("tool_evidence"):

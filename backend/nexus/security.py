@@ -70,6 +70,15 @@ def safe_path(root: Path, rel: str) -> Path:
     return p
 
 
+def workspace_file(root: Path, rel: str) -> Path | None:
+    """An existing file inside a workspace, or None."""
+    try:
+        p = safe_path(root, rel)
+    except PermissionDenied:
+        return None
+    return p if p.is_file() else None
+
+
 def public_addresses(url: str) -> tuple[str, list[str]]:
     """Resolve a URL's host and refuse anything that is not on the public internet."""
     u = urlsplit(url)
