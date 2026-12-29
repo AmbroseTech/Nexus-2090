@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
+import { googleMessage, GoogleLink } from '../components/Google'
 import { Badge, Button, Failure, Field, Loading, Page, Panel } from '../components/ui'
 import { client, useGet, useSend, type SystemInfo, type User } from '../lib/api'
 import { bytes, day, sentence } from '../lib/format'
@@ -28,6 +30,8 @@ export default function Settings({ user }: { user: User }) {
   const sys = useGet<SystemInfo>('/system', 15_000)
   const [f, setF] = useState({ name: user.name, notes: user.preferences.notes ?? '' })
   const save = useSend<User, void>('/auth/me', 'PUT', [], () => f)
+  const opts = useGet<{ google: boolean }>('/auth/options')
+  const problem = googleMessage(useSearchParams()[0].get('google'))
   const s = sys.data
   return (
     <Page title="Settings" intro="Your profile, the models and the limits this installation runs with.">
@@ -41,6 +45,12 @@ export default function Settings({ user }: { user: User }) {
               <div className="flex items-center gap-3"><Button type="submit" variant="primary" busy={save.isPending}>Save profile</Button>{save.isSuccess && <span role="status" className="text-emerald">Saved</span>}</div>
             </form>
           </Panel>
+          {opts.data?.google && (
+            <Panel title="Google sign-in">
+              {problem && <p role="alert" className="mb-3 text-red">{problem}</p>}
+              {user.google ? <p>Connected. You can sign in to this account with Google.</p> : <GoogleLink href="/api/auth/google/link">Connect Google</GoogleLink>}
+            </Panel>
+          )}
           <Panel title="Appearance"><div className="flex items-center justify-between"><span>{sentence(theme)} theme</span><Button onClick={toggle}>Use {theme === 'dark' ? 'light' : 'dark'} theme</Button></div></Panel>
           {user.role === 'admin' && <Admin me={user} />}
         </div>

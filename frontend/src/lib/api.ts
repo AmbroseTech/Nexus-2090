@@ -11,6 +11,7 @@ export interface User {
   name: string
   role: 'admin' | 'operator' | 'viewer'
   preferences: { notes?: string }
+  google: boolean
 }
 export interface NexusEvent {
   id: number

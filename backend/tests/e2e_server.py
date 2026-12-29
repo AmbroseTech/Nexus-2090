@@ -22,7 +22,15 @@ async def fake_search(ctx, q, n):
 
 
 def app():
-    settings = Settings(demo_enabled=True, env="test", backoff_base_s=0.05, login_rate_per_minute=1000)
+    settings = Settings(
+        demo_enabled=True,
+        env="test",
+        backoff_base_s=0.05,
+        login_rate_per_minute=1000,
+        public_url="http://localhost:8100",
+        google_client_id="test",
+        google_client_secret="test",
+    )
     provider = ScriptedProvider(
         plan=plan(
             task("T1", "research"),

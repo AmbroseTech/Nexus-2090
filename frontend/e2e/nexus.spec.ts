@@ -23,6 +23,13 @@ test('private pages need a session', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/)
 })
 
+test('Google sign-in is offered and its problems are explained', async ({ page }) => {
+  await page.goto('/login?google=exists')
+  await expect(page.getByRole('alert')).toContainText('connect Google in Settings')
+  await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute('href', '/api/auth/google/start?next=%2Fapp')
+  expect(await audit(page)).toEqual([])
+})
+
 test('a mission runs live from objective to verified report', async ({ page }) => {
   await demo(page)
   await page.getByRole('textbox').first().fill('Compare two approaches and build a small calculator with tests')
