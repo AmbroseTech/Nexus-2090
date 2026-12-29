@@ -418,3 +418,25 @@ async def test_mission_rows_reopen(db, provider, start, sv):
         m = await s.get(Mission, mid)
     ids = [e.id for e in await rows(db, Event, mid, Event.id)]
     assert m.audit["completed"] and ids == sorted(ids) and len(ids) > 8
+
+
+@pytest.mark.parametrize("second, status", [("real", "COMPLETED"), ("invented", "FAILED"), ("unmet", "FAILED")])
+async def test_reviewer_must_replace_a_quote_that_is_not_in_the_work(db, provider, start, sv, second, status):
+    sv.settings.max_attempts = 1
+
+    def review(messages):
+        judged = provider._review(messages)
+        c = judged["criteria"][0]
+        if len(messages) == 2 or second == "invented":
+            c["quote"] = "Answers the request in every way"
+        elif second == "unmet":
+            c["met"] = False
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)
+    mid = await start()
+    assert (await rows(db, Task, mid))[0].status == status
+    v = (await rows(db, Verification, mid))[0]
+    assert v.verdict == ("ACCEPTED" if status == "COMPLETED" else "REJECTED")
+    assert (v.summary == "All required checks passed") == (status == "COMPLETED") and v.summary != "Accepted"
+    assert [len(c["messages"]) for c in provider.calls if c["purpose"] == "review"][:2] == [2, 4]

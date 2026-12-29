@@ -86,6 +86,8 @@ class Veritas:
             checks += await self._judged(mission, task, ctx)
         ok, score = verdict(checks, self.threshold)
         failed = [c["detail"] for c in checks if c["status"] == "fail"]
+        if not ok:
+            failed += [c["detail"] for c in checks if c["name"] == "criterion" and c["status"] == "unverified"]
         summary = "All required checks passed" if ok and not failed else "; ".join(failed)[:1500] or "Accepted"
         v = Verification(
             mission_id=mission.id,
@@ -303,7 +305,8 @@ class Veritas:
             f"ASSIGNMENT: {task.title}\n{task.description}\n\nACCEPTANCE CRITERIA:\n{crit}\n\n"
             + wrap_untrusted(shown, "deliverable")
             + "\n\nFor every criterion give its number, copy one short exact quote (5 to 20 words) from the deliverable "
-            "that shows it is met, give a short reason, and then decide met true or false."
+            "that shows it is met, give a short reason, and then decide met true or false. Simulated, canned or "
+            "placeholder behaviour does not meet a criterion that asks for the real thing."
         )
         if claims:
             prompt += (
@@ -311,20 +314,37 @@ class Veritas:
                 "supports it and set supported. If the source does not say it, supported is false.\n\n"
                 + wrap_untrusted(claim_text, "sources")
             )
-        r = await self.gateway.structured(
-            Review,
-            self.directory.model_for(self.spec),
-            [{"role": "system", "content": self.spec.instructions}, {"role": "user", "content": prompt}],
-            schema=llm_schema(Review),
-            agent="veritas",
-            purpose="verify",
-            mission_id=mission.id,
-            task_id=task.id,
-            temperature=0.0,
-            max_tokens=1400,
-        )
+        messages = [{"role": "system", "content": self.spec.instructions}, {"role": "user", "content": prompt}]
+
+        async def ask() -> Review:
+            return await self.gateway.structured(
+                Review,
+                self.directory.model_for(self.spec),
+                messages,
+                schema=llm_schema(Review),
+                agent="veritas",
+                purpose="verify",
+                mission_id=mission.id,
+                task_id=task.id,
+                temperature=0.0,
+                max_tokens=1400,
+            )
+
+        r = await ask()
         checks = []
         judged = {c.criterion: c for c in r.criteria}
+        unquoted = [i for i, c in judged.items() if c.met and not quote_found(c.quote, shown)]
+        if unquoted:
+            messages += [
+                {"role": "assistant", "content": r.model_dump_json()},
+                {
+                    "role": "user",
+                    "content": f"Your quotes for criteria {', '.join(map(str, unquoted))} are not in the deliverable. "
+                    "Judge those criteria again. Copy the quote word for word from the deliverable, not from the "
+                    "criterion. If nothing in the deliverable shows a criterion is met, met is false.",
+                },
+            ]
+            judged |= {c.criterion: c for c in (await ask()).criteria if c.criterion in unquoted}
         for i, c in enumerate(task.acceptance):
             j = judged.get(i)
             if j is None:
