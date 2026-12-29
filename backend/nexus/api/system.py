@@ -113,6 +113,7 @@ async def all_events(user: CurrentUser, request: Request, s: Db, after: int | No
     start = request.headers.get("last-event-id") or after
     if start is None:
         start = (await s.execute(select(func.coalesce(func.max(Event.id), 0)))).scalar_one()
+    await s.close()  # a stream can stay open for hours and must not hold a connection
     return sse(request.app.state.services, request.cookies["nexus_session"], None, user.id, int(start), request)
 
 

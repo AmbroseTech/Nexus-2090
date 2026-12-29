@@ -230,7 +230,8 @@ def sse(sv, token: str, scope: str | None, owner: str, start: int, request: Requ
 
 
 @router.get("/{mission_id}/stream")
-async def stream(m: OwnedMission, request: Request, after: int = 0):
+async def stream(m: OwnedMission, request: Request, s: Db, after: int = 0):
+    await s.close()  # a stream can stay open for hours and must not hold a connection
     start = int(request.headers.get("last-event-id") or after)
     return sse(request.app.state.services, request.cookies["nexus_session"], m.id, m.owner_id, start, request)
 
