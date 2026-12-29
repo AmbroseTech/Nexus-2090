@@ -1,3 +1,4 @@
+import contextlib
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10,7 +11,7 @@ from nexus.agents.specs import BUILTIN
 from nexus.db import Database
 from nexus.engine.contracts import Review, llm_schema
 from nexus.engine.events import EventBus
-from nexus.errors import ToolFailure
+from nexus.errors import NexusError, ToolFailure
 from nexus.llm.gateway import Gateway
 from nexus.models import Mission, Source, Task, Verification
 from nexus.security import workspace_file, wrap_untrusted
@@ -344,7 +345,9 @@ class Veritas:
                     "criterion. If nothing in the deliverable shows a criterion is met, met is false.",
                 },
             ]
-            judged |= {c.criterion: c for c in (await ask()).criteria if c.criterion in unquoted}
+            # The first judgement stands if the second look cannot run, for example when the budget is spent.
+            with contextlib.suppress(NexusError):
+                judged |= {c.criterion: c for c in (await ask()).criteria if c.criterion in unquoted}
         for i, c in enumerate(task.acceptance):
             j = judged.get(i)
             if j is None:
