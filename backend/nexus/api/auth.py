@@ -32,10 +32,17 @@ class Registration(Credentials):
 
 
 def view(u: User) -> dict:
-    return {"id": u.id, "email": u.email, "name": u.name, "role": u.role, "preferences": u.preferences}
+    return {
+        "id": u.id,
+        "email": u.email,
+        "name": u.name,
+        "role": u.role,
+        "preferences": u.preferences,
+        "google": bool(u.google_sub),
+    }
 
 
-async def _open(s, request: Request, response: Response, user: User) -> dict:
+async def open_session(s, request: Request, response: Response, user: User) -> dict:
     settings = request.app.state.services.settings
     token, digest = new_token()
     s.add(AuthSession(token_hash=digest, user_id=user.id, expires_at=now() + timedelta(hours=settings.session_hours)))
@@ -53,7 +60,7 @@ async def _open(s, request: Request, response: Response, user: User) -> dict:
     return view(user)
 
 
-def _limit(request: Request, key: str) -> None:
+def limit(request: Request, key: str) -> None:
     n = request.app.state.services.settings.login_rate_per_minute
     if not request.app.state.limiter.allow(f"auth:{client_ip(request)}:{key}", n):
         raise HTTPException(429, "Too many attempts. Wait a minute and try again.")
@@ -62,33 +69,33 @@ def _limit(request: Request, key: str) -> None:
 @router.get("/options")
 async def options(request: Request):
     st = request.app.state.services.settings
-    return {"registration": st.allow_registration, "demo": st.demo_enabled}
+    return {"registration": st.allow_registration, "demo": st.demo_enabled, "google": st.google_enabled}
 
 
 @router.post("/register", status_code=201)
 async def register(body: Registration, request: Request, response: Response, s: Db):
     if not request.app.state.services.settings.allow_registration:
         raise HTTPException(403, "Registration is closed")
-    _limit(request, "register")
+    limit(request, "register")
     if (await s.execute(select(User.id).where(User.email == body.email))).first():
         raise HTTPException(409, "An account with this email already exists")
     u = User(email=body.email, name=body.name.strip(), password_hash=hash_password(body.password), role=Role.OPERATOR)
     s.add(u)
     await s.flush()
     audit(s, request, u.id, "auth.register")
-    return await _open(s, request, response, u)
+    return await open_session(s, request, response, u)
 
 
 @router.post("/login")
 async def login(body: Credentials, request: Request, response: Response, s: Db):
-    _limit(request, body.email)
+    limit(request, body.email)
     u = (await s.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
     if not verify_password(u.password_hash if u else None, body.password) or not u:
         audit(s, request, u.id if u else None, "auth.login_failed")
         await s.commit()
         raise HTTPException(401, "Email or password is incorrect")
     audit(s, request, u.id, "auth.login")
-    return await _open(s, request, response, u)
+    return await open_session(s, request, response, u)
 
 
 @router.post("/demo")
@@ -97,10 +104,10 @@ async def demo(request: Request, response: Response, s: Db):
     st = request.app.state.services.settings
     if not st.demo_enabled:
         raise HTTPException(404, "The demo account is not enabled")
-    _limit(request, "demo")
+    limit(request, "demo")
     u = (await s.execute(select(User).where(User.email == st.demo_email))).scalar_one()
     audit(s, request, u.id, "auth.demo_login")
-    return await _open(s, request, response, u)
+    return await open_session(s, request, response, u)
 
 
 @router.post("/logout", status_code=204)

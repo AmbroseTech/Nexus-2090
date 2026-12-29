@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select
 
-from nexus.api import auth, missions, system
+from nexus.api import auth, google, missions, system
 from nexus.config import Settings, get_settings
 from nexus.db import Database
 from nexus.engine.scheduler import Engine
@@ -104,6 +104,7 @@ def create_app(settings: Settings | None = None, **overrides) -> FastAPI:
         return r
 
     app.include_router(auth.router)
+    app.include_router(google.router)
     app.include_router(system.router)
     app.include_router(missions.router)
 

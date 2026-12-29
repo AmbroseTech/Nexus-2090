@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     admin_password: SecretStr | None = None
     demo_enabled: bool = False
     demo_email: str = "demo@nexus2090.dev"
+    # Google sign-in needs all three. public_url is the address people open, such as https://nexus.example.com.
+    public_url: str | None = None
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
     login_rate_per_minute: int = 10
     api_rate_per_minute: int = 600
     missions_per_hour: int = 20
@@ -61,6 +65,10 @@ class Settings(BaseSettings):
     backoff_base_s: float = 2.0
     backoff_max_s: float = 60.0
     verify_threshold: float = 0.6
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.public_url and self.google_client_id and self.google_client_secret)
 
 
 @lru_cache
