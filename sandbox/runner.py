@@ -133,12 +133,13 @@ def execute(req: dict) -> dict:
         out_f.seek(0)
         text = out_f.read(MAX_OUT).decode("utf-8", "replace")
         out_f.close()
-        changed = {}
+        changed, too_large = {}, []
         for p in sorted(root.rglob("*")):
             rel = p.relative_to(root).as_posix()
             if p.is_symlink() or not p.is_file() or "__pycache__" in rel or len(changed) >= MAX_FILES:
                 continue
             if p.stat().st_size > MAX_FILE:
+                too_large.append(rel)
                 continue
             raw = p.read_bytes()
             if before.get(rel) != raw:
@@ -149,6 +150,7 @@ def execute(req: dict) -> dict:
             "output": text,
             "truncated": size > MAX_OUT,
             "changed": changed,
+            "too_large": too_large[:5],
             "duration_ms": int((time.monotonic() - t0) * 1000),
         }
     finally:

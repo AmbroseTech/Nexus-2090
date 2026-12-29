@@ -35,7 +35,11 @@ class Sandbox:
         files: dict[str, str] = {}
         total = 0
         for p in sorted(workspace.rglob("*")) if workspace.exists() else []:
-            if p.is_symlink() or not p.is_file() or p.stat().st_size > MAX_SYNC_FILE:
+            if p.is_symlink() or not p.is_file():
+                continue
+            if p.stat().st_size > MAX_SYNC_FILE:
+                if p.relative_to(workspace).as_posix() == args.get("path"):
+                    raise ToolFailure(f"{args['path']} is larger than {MAX_SYNC_FILE // 1024} KiB")
                 continue
             total += p.stat().st_size
             if total > MAX_SYNC_TOTAL:
@@ -51,6 +55,9 @@ class Sandbox:
         if r.status_code != 200:
             raise ToolFailure(f"Sandbox refused the request: {body.get('error', r.status_code)}")
         changed = body.pop("changed")
+        big = body.pop("too_large")
+        if sync_back and big:
+            raise ToolFailure(f"Nothing was saved: {', '.join(big)} would exceed {MAX_SYNC_FILE // 1024} KiB")
         body["files_written"] = []
         if sync_back:
             for rel, data in changed.items():
