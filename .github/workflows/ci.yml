@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Start the stack
         run: |
-          for k in POSTGRES_PASSWORD NEXUS_SANDBOX_TOKEN SEARXNG_SECRET; do echo "$k=$(openssl rand -hex 16)"; done > .env
+          for k in POSTGRES_PASSWORD NEXUS_SANDBOX_TOKEN; do echo "$k=$(openssl rand -hex 16)"; done > .env
           docker compose up -d --build --wait app
       - name: The app serves the interface and reports the missing model honestly
         run: |
