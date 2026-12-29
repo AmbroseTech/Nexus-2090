@@ -226,6 +226,7 @@ async def test_cut_off_reply_is_asked_for_in_smaller_pieces(sv, provider, start)
     assert (await sv.engine.mission(mid)).status == "COMPLETED"
     retry = [c for c in provider.calls if c["purpose"] == "step"][1]["messages"]
     assert "cut off" in retry[-1]["content"]
+    assert [m["role"] for m in retry] == ["system", "user"]
     assert not any("Writing the whole app" in m["content"] for m in retry)
 
 

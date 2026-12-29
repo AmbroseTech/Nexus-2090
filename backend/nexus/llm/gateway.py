@@ -154,9 +154,10 @@ class Gateway:
                 return value
             except (json.JSONDecodeError, ValidationError, ValueError) as e:
                 if c.truncated:
-                    # Repeating the fragment would only invite the same oversized answer.
+                    # Repeating the fragment would only invite the same oversized answer. The request joins the
+                    # last turn because some chat templates reject two user turns in a row.
                     last = "the reply was cut off at the length limit"
-                    messages.append({"role": "user", "content": TOO_LONG})
+                    messages[-1] = {**messages[-1], "content": f"{messages[-1]['content']}\n\n{TOO_LONG}"}
                     continue
                 last = _brief(e)
                 messages += [
