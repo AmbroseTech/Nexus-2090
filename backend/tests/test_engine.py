@@ -67,7 +67,7 @@ async def test_complete_mission_with_controlled_failure(sv, db, provider, start,
         ),
         step=agent_steps,
     )
-    provider.delay = 0.02
+    provider.overlap = asyncio.Event()
     mid = await start(fault={"tool": "web_search", "times": 3})
     m = await sv.engine.mission(mid)
     tasks = await rows(db, Task, mid)
@@ -75,7 +75,7 @@ async def test_complete_mission_with_controlled_failure(sv, db, provider, start,
     seen = Counter(await types(db, mid))
     assert len(tasks) == 6  # review and synthesis were added by policy
     assert len({t.agent for t in tasks}) >= 4
-    assert provider.peak >= 2 and seen["agent.spawned"] >= 1
+    assert provider.overlap.is_set() and seen["agent.spawned"] >= 1
     assert seen["fault.injected"] == 3 and seen["tool.retry"] >= 1 and seen["recovery.decided"] >= 1
     kinds = Counter((x.sender, x.recipient, x.kind) for x in await rows(db, AgentMessageRow, mid))
     assert any(k[2] == "handoff" and k[1] == "atlas" for k in kinds)

@@ -1,5 +1,7 @@
 """Test doubles. They live only in the test tree; the application has no simulated model."""
 
+import asyncio
+import contextlib
 import json
 import re
 from typing import Any
@@ -69,6 +71,7 @@ class ScriptedProvider:
         self.models = ["qwen2.5:3b", "qwen2.5-coder:7b", "nomic-embed-text"]
         self.active = self.peak = 0
         self.delay = 0.0
+        self.overlap: asyncio.Event | None = None  # when set, agents wait here until two are thinking at once
         self.down = False
 
     async def health(self):
@@ -95,8 +98,6 @@ class ScriptedProvider:
         return "step"
 
     async def chat(self, model, messages, *, schema=None, temperature=0.2, max_tokens=1200):
-        import asyncio
-
         if self.down:
             raise ModelUnavailable("test double is down")
         p = self.purpose(messages)
@@ -105,6 +106,11 @@ class ScriptedProvider:
         self.peak = max(self.peak, self.active)
         try:
             await asyncio.sleep(self.delay)
+            if self.overlap and p == "step":
+                if self.active >= 2:
+                    self.overlap.set()
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self.overlap.wait(), 5)
             h = self.handlers.get(p, getattr(self, f"_{p}", None))
             if isinstance(h, list):
                 h = h.pop(0) if len(h) > 1 else h[0]
