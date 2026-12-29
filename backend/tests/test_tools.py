@@ -139,3 +139,9 @@ async def test_search_reports_partial_and_total_outage(ctx, monkeypatch):
 async def test_private_urls_are_refused(ctx):
     with pytest.raises(PermissionDenied, match="non-public"):
         await run(ctx, "http_get", url="http://169.254.169.254/latest/meta-data")
+
+
+async def test_a_database_too_large_to_save_is_an_error(ctx):
+    await run(ctx, "db_query", sql="create table t (b blob)")
+    with pytest.raises(ToolFailure, match="Nothing was saved"):
+        await run(ctx, "db_query", sql="insert into t values (randomblob(900000))")
