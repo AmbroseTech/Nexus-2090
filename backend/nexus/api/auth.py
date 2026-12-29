@@ -106,6 +106,8 @@ async def demo(request: Request, response: Response, s: Db):
         raise HTTPException(404, "The demo account is not enabled")
     limit(request, "demo")
     u = (await s.execute(select(User).where(User.email == st.demo_email))).scalar_one()
+    if u.role == Role.ADMIN:
+        raise HTTPException(403, "The demo account cannot be an administrator")
     audit(s, request, u.id, "auth.demo_login")
     return await open_session(s, request, response, u)
 
