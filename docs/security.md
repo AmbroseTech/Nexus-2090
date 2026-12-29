@@ -25,7 +25,8 @@ HTML previews are served with a sandboxing content security policy, so they cann
 
 ## Before you expose an instance
 
-- Serve it over HTTPS and set `NEXUS_COOKIE_SECURE=true`.
+- Compose listens only on this computer. Put an HTTPS proxy in front of it, or set `NEXUS_BIND` if the proxy is elsewhere.
+- Set `NEXUS_COOKIE_SECURE=true`.
 - Set `NEXUS_ALLOW_REGISTRATION=false` unless anyone may join.
 - Leave `NEXUS_DEMO_ENABLED=false` unless sharing one account is intended.
 

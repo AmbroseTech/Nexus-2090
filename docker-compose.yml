@@ -3,7 +3,7 @@ name: nexus-2090
 services:
   app:
     build: .
-    ports: ["${NEXUS_PORT:-8000}:8000"]
+    ports: ["${NEXUS_BIND:-127.0.0.1}:${NEXUS_PORT:-8000}:8000"]
     environment:
       NEXUS_ENV: ${NEXUS_ENV:-production}
       NEXUS_DATABASE_URL: postgresql+asyncpg://nexus:${POSTGRES_PASSWORD:?copy .env.example to .env}@db:5432/nexus
