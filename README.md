@@ -10,7 +10,7 @@ You need Docker with Compose, about 8 GB of free memory and 8 GB of disk for the
 
 ```bash
 cp .env.example .env
-# Fill in POSTGRES_PASSWORD and NEXUS_SANDBOX_TOKEN (openssl rand -hex 24)
+# Fill in POSTGRES_PASSWORD, NEXUS_SANDBOX_TOKEN and SEARXNG_SECRET (openssl rand -hex 24)
 docker compose up -d --build
 ```
 
@@ -44,6 +44,7 @@ You can add your own agents in the marketplace.
 
 - [Architecture](docs/architecture.md)
 - [Security](docs/security.md)
+- [Google sign-in](docs/google-sign-in.md)
 - [Development and testing](docs/development.md)
 - [Demo walkthrough](docs/demo.md)
 - API reference: `/api/docs` on a running instance

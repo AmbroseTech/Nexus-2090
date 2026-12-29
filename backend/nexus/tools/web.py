@@ -203,6 +203,14 @@ async def web_search(ctx: ToolContext, a: SearchIn) -> SearchOut:
         names = [a.source]
     if not names:
         raise ToolFailure("No search provider is configured; web research is unavailable")
+    if a.source == "all" and "searxng" in names:
+        # General web results are far more relevant; the narrow providers are the fallback.
+        try:
+            found = await _searxng(ctx, a.query, 6)
+        except (httpx.HTTPError, ValueError, KeyError):
+            found = []
+        if found:
+            return SearchOut(results=[await save_source(ctx, t, u, x, "searxng") for t, u, x in found])
     per = 3 if len(names) > 1 else 5
     got = await asyncio.gather(*(PROVIDERS[n](ctx, a.query, per) for n in names), return_exceptions=True)
     results, bad, errors = [], [], []

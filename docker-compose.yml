@@ -9,6 +9,7 @@ services:
       NEXUS_DATABASE_URL: postgresql+asyncpg://nexus:${POSTGRES_PASSWORD:?copy .env.example to .env}@db:5432/nexus
       NEXUS_SANDBOX_URL: http://sandbox:8090
       NEXUS_SANDBOX_TOKEN: ${NEXUS_SANDBOX_TOKEN:?copy .env.example to .env}
+      NEXUS_SEARXNG_URL: ${NEXUS_SEARXNG_URL-http://search:8080}
       NEXUS_OLLAMA_URL: ${NEXUS_OLLAMA_URL:-http://ollama:11434}
       NEXUS_DEFAULT_MODEL: ${NEXUS_DEFAULT_MODEL:-qwen2.5:3b}
       NEXUS_CODE_MODEL: ${NEXUS_CODE_MODEL:-qwen2.5-coder:7b}
@@ -48,6 +49,14 @@ services:
     mem_limit: 1500m
     pids_limit: 256
     cpus: 2
+    restart: unless-stopped
+
+  # General web search for research tasks. Set NEXUS_SEARXNG_URL to empty to do without it.
+  search:
+    image: searxng/searxng:latest
+    environment: { SEARXNG_SECRET: "${SEARXNG_SECRET:?copy .env.example to .env}" }
+    volumes: ["./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro"]
+    networks: [front]
     restart: unless-stopped
 
   ollama:
