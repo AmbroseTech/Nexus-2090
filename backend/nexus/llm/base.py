@@ -10,6 +10,7 @@ class Completion:
     prompt_tokens: int | None
     completion_tokens: int | None
     duration_ms: int
+    truncated: bool = False
 
 
 @dataclass(frozen=True)

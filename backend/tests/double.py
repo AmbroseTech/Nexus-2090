@@ -117,6 +117,8 @@ class ScriptedProvider:
             out = h(messages) if callable(h) else h
             if isinstance(out, Exception):
                 raise out
+            if isinstance(out, Completion):
+                return out
             return Completion(out if isinstance(out, str) else json.dumps(out), self.name, model, 10, 5, 1)
         finally:
             self.active -= 1
