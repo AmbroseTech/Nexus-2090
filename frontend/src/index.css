@@ -1,0 +1,227 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-violet: var(--violet);
+  --color-cyan: var(--cyan);
+  --color-emerald: var(--emerald);
+  --color-amber: var(--amber);
+  --color-red: var(--red);
+  --color-on-violet: var(--on-violet);
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Saira Variable', 'Inter Variable', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #07070b;
+  --surface: rgb(18 19 27 / 0.72);
+  --raised: #181a24;
+  --solid: #101119;
+  --line: rgb(176 186 220 / 0.14);
+  --text: #e8eaf2;
+  --muted: #9ea5b8;
+  --violet: #9a80ff;
+  --violet-fill: #6d4dff;
+  --on-violet: #ffffff;
+  --cyan: #3fd8e8;
+  --emerald: #3ddba0;
+  --amber: #f3b950;
+  --red: #ff7a87;
+  --grid: rgb(150 160 210 / 0.055);
+  --glow: radial-gradient(60rem 30rem at 50% -8rem, rgb(109 77 255 / 0.17), transparent 70%);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #eceef3;
+  --surface: rgb(255 255 255 / 0.8);
+  --raised: #ffffff;
+  --solid: #ffffff;
+  --line: rgb(30 36 62 / 0.15);
+  --text: #12141d;
+  --muted: #4c5366;
+  --violet: #5636d4;
+  --violet-fill: #5636d4;
+  --cyan: #06687a;
+  --emerald: #08694a;
+  --amber: #7d5000;
+  --red: #b02236;
+  --grid: rgb(40 50 90 / 0.06);
+  --glow: radial-gradient(60rem 30rem at 50% -8rem, rgb(86 54 212 / 0.1), transparent 70%);
+}
+
+* {
+  border-color: var(--line);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.backdrop {
+  background-image: var(--glow), linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, 48px 48px, 48px 48px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+button,
+[role='tab'],
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(14px);
+}
+
+.field {
+  width: 100%;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  color: var(--text);
+}
+.field::placeholder {
+  color: var(--muted);
+}
+.field:focus {
+  border-color: var(--violet);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 22%, transparent);
+}
+
+.prose {
+  overflow-wrap: anywhere;
+}
+.prose h1 {
+  font-size: 1.6rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+  line-height: 1.2;
+}
+.prose h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 1.6rem 0 0.5rem;
+}
+.prose h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.2rem 0 0.35rem;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose table,
+.prose pre {
+  margin: 0.6rem 0;
+}
+.prose ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+}
+.prose ol {
+  list-style: decimal;
+  padding-left: 1.3rem;
+}
+.prose a {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.prose pre {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.prose th,
+.prose td {
+  border: 1px solid var(--line);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+.prose hr {
+  border-top: 1px solid var(--line);
+  margin: 1.8rem 0;
+}
+
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--muted);
+}
+.react-flow__controls-button {
+  background: var(--raised) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+  fill: var(--text) !important;
+}
+.react-flow__attribution {
+  background: transparent !important;
+}
+.react-flow__attribution a {
+  color: var(--muted) !important;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--line) 25%, transparent 50%, var(--line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
