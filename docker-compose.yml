@@ -1,0 +1,79 @@
+name: nexus-2090
+
+services:
+  app:
+    build: .
+    ports: ["${NEXUS_PORT:-8000}:8000"]
+    environment:
+      NEXUS_ENV: ${NEXUS_ENV:-production}
+      NEXUS_DATABASE_URL: postgresql+asyncpg://nexus:${POSTGRES_PASSWORD:?copy .env.example to .env}@db:5432/nexus
+      NEXUS_SANDBOX_URL: http://sandbox:8090
+      NEXUS_SANDBOX_TOKEN: ${NEXUS_SANDBOX_TOKEN:?copy .env.example to .env}
+      NEXUS_OLLAMA_URL: ${NEXUS_OLLAMA_URL:-http://ollama:11434}
+      NEXUS_DEFAULT_MODEL: ${NEXUS_DEFAULT_MODEL:-qwen2.5:3b}
+      NEXUS_CODE_MODEL: ${NEXUS_CODE_MODEL:-qwen2.5-coder:7b}
+      NEXUS_LIGHTWEIGHT_MODEL: ${NEXUS_LIGHTWEIGHT_MODEL:-qwen2.5:3b}
+      NEXUS_DEMO_ENABLED: ${NEXUS_DEMO_ENABLED:-false}
+      NEXUS_ALLOW_REGISTRATION: ${NEXUS_ALLOW_REGISTRATION:-true}
+      NEXUS_COOKIE_SECURE: ${NEXUS_COOKIE_SECURE:-false}
+    env_file: [{ path: .env, required: false }]
+    volumes: [data:/data]
+    networks: [front, sandbox]
+    depends_on:
+      db: { condition: service_healthy }
+      sandbox: { condition: service_healthy }
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_DB: nexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [front]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexus"], interval: 3s, retries: 20 }
+    restart: unless-stopped
+
+  # Runs agent-written code: no internet route, no secrets except its own token, read-only root.
+  sandbox:
+    build: ./sandbox
+    environment: { SANDBOX_TOKEN: "${NEXUS_SANDBOX_TOKEN:?copy .env.example to .env}" }
+    networks: [sandbox]
+    read_only: true
+    tmpfs: ["/tmp:size=16m", "/work:size=256m,mode=711"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1500m
+    pids_limit: 256
+    cpus: 2
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [models:/root/.ollama]
+    networks: [front]
+    restart: unless-stopped
+
+  # Downloads the models once, then exits.
+  models:
+    image: ollama/ollama:latest
+    environment: { OLLAMA_HOST: "http://ollama:11434" }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        for m in ${NEXUS_DEFAULT_MODEL:-qwen2.5:3b} ${NEXUS_CODE_MODEL:-qwen2.5-coder:7b} ${NEXUS_LIGHTWEIGHT_MODEL:-qwen2.5:3b} nomic-embed-text; do ollama pull "$$m" || exit 1; done
+    networks: [front]
+    depends_on: [ollama]
+
+networks:
+  front:
+  sandbox:
+    internal: true
+
+volumes:
+  data:
+  db:
+  models:

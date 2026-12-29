@@ -13,6 +13,7 @@ from nexus.engine.contracts import Adjudication, AgentMessage, Position, Strict,
 from nexus.engine.events import EventBus
 from nexus.engine.recovery import backoff
 from nexus.engine.synapse import Synapse
+from nexus.engine.veritas import CITE
 from nexus.errors import (
     ApprovalRequired,
     ModelUnavailable,
@@ -247,14 +248,15 @@ class Runtime:
                 )
             if not n:
                 return "you have not retrieved any source yet. Use web_search first."
+            cited = set(CITE.findall(out.report)) & await self._source_refs(task.mission_id)
+            if len(cited) < 2:
+                return "`report` must cite at least two retrieved sources inline, for example [S1]. Copy real refs."
+        missing = [f for f in out.files if not (ctx.workspace / f).is_file()]
+        if missing:
+            return f"these files do not exist: {', '.join(missing)}. List only files you wrote with file_write."
         if task.capability == "engineering":
-            missing = [f for f in out.files if not (ctx.workspace / f).is_file()]
-            if not out.files or missing:
-                return (
-                    f"these files do not exist: {', '.join(missing)}"
-                    if missing
-                    else "list the files you wrote in `files`."
-                )
+            if not out.files:
+                return "list the files you wrote in `files`."
             if any(f.endswith(".py") for f in out.files) and not any("test_" in f for f in out.files):
                 return "Python code needs pytest tests. Write test_*.py, run run_tests, and list it in `files`."
         elif task.capability == "security_review":

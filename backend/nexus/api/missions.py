@@ -2,6 +2,7 @@ import asyncio
 import io
 import json
 import re
+import textwrap
 import zipfile
 from datetime import timedelta
 from typing import Any, Literal
@@ -116,7 +117,9 @@ async def create(body: NewMission, request: Request, user: Operator, s: Db):
     if body.fault_injection:
         options["fault"] = {"tool": "web_search", "times": 3}
     objective = body.objective.strip()
-    m = Mission(owner_id=user.id, title=objective[:100], objective=objective, options=options)
+    m = Mission(
+        owner_id=user.id, title=textwrap.shorten(objective, 100, placeholder="…"), objective=objective, options=options
+    )
     s.add(m)
     await s.flush()
     audit(s, request, user.id, "mission.create", m.id)
@@ -390,6 +393,20 @@ async def artifact(artifact_id: str, m: OwnedMission, s: Db):
     if not a or a.mission_id != m.id:
         raise HTTPException(404, "File not found")
     return row(a)
+
+
+PREVIEW_CSP = (
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+)
+
+
+@router.get("/{mission_id}/preview/{artifact_id}")
+async def preview(artifact_id: str, m: OwnedMission, s: Db):
+    """Runs a generated page in an opaque origin with no network, so it cannot reach the session or the API."""
+    a = await s.get(Artifact, artifact_id)
+    if not a or a.mission_id != m.id or not a.path.endswith(".html"):
+        raise HTTPException(404, "Preview not found")
+    return Response(a.content, media_type="text/html", headers={"Content-Security-Policy": PREVIEW_CSP})
 
 
 @router.get("/{mission_id}/export")

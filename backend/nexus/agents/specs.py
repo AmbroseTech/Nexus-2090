@@ -42,7 +42,7 @@ BUILTIN: dict[str, AgentSpec] = {
             "Intelligence and research",
             "Researches with real search tools, compares sources and cites them.",
             "Research with web_search before you conclude anything. Run at least two different searches with short "
-            "keyword queries. Cite sources inline as [S1]. State only what the sources say. If the sources do not "
+            "keyword queries of 2 to 4 words, such as 'note taking app'. Name real products from the results. Cite sources inline as [S1]. State only what the sources say. If the sources do not "
             "answer something, write that it was not found. Never invent numbers, companies or links.",
             {"research": 1.0, "analysis": 0.7, "strategy": 0.4},
             ["web_search", "http_get", "file_read", "file_list", "file_write", "data_analysis", "memory_search"],

@@ -89,6 +89,10 @@ class Commander:
             "- depends_on lists only tasks whose results are really needed. Tasks that can run at the same time must "
             "not depend on each other. Split broad research into separate parallel research tasks.\n"
             "- each task description is specific to this mission and says what to deliver.\n"
+            "- Example shape: T1, T2 and T3 research different questions with depends_on []; T4 strategy depends on "
+            "T1, T2, T3; T5 architecture depends on T4; T6 engineering depends on T5; the last task depends on the rest.\n"
+            "- tests belong to the engineering task that writes the code, never to a separate task.\n"
+            "- plan at most one final report, with capability synthesis.\n"
             "- 2 or 3 acceptance criteria per task. Each must be checkable by reading the result. No word counts.\n"
             "- engineering tasks produce small, self-contained code plus tests, not a whole platform. Usually one is enough.\n"
             '- mode is "debate" only for one hard choice between options, otherwise "solo".\n'
