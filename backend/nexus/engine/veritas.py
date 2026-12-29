@@ -88,7 +88,9 @@ class Veritas:
         ok, score = verdict(checks, self.threshold)
         failed = [c["detail"] for c in checks if c["status"] == "fail"]
         if not ok:
-            failed += [c["detail"] for c in checks if c["name"] == "criterion" and c["status"] == "unverified"]
+            # Criteria decide the score, so they come first: retry feedback is cut to a fixed length.
+            unmet = [c["detail"] for c in checks if c["name"] == "criterion" and c["status"] != "pass"]
+            failed = unmet + [d for d in failed if d not in unmet]
         summary = "All required checks passed" if ok and not failed else "; ".join(failed)[:1500] or "Accepted"
         v = Verification(
             mission_id=mission.id,

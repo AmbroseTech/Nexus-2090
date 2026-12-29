@@ -458,3 +458,20 @@ async def test_first_judgement_stands_when_the_second_look_cannot_run(db, provid
     t = (await rows(db, Task, mid))[0]
     v = (await rows(db, Verification, mid))[0]
     assert t.status == "COMPLETED" and v.verdict == "ACCEPTED" and v.score == 0.667
+
+
+async def test_rejection_names_unproven_criteria_before_weak_claims(db, provider, start, sv, fake_search):
+    sv.settings.max_attempts = 1
+
+    def review(messages):
+        judged = provider._review(messages)
+        judged["criteria"][0]["quote"] = "Answers the request in every way"
+        for c in judged["claims"]:
+            c["supported"] = False
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "research")), step=agent_steps, review=review)
+    mid = await start()
+    v = next(v for v in await rows(db, Verification, mid) if any(c["name"] == "claim_supported" for c in v.checks))
+    claim = next(c["detail"] for c in v.checks if c["name"] == "claim_supported")
+    assert v.verdict == "REJECTED" and v.summary.startswith("Answers the request: ") and claim in v.summary
