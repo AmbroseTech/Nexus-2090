@@ -509,7 +509,9 @@ async def test_failed_second_look_retries_the_review_and_not_the_work(db, provid
             return InvalidOutput("The reviewer failed")
         judged = provider._review(messages)
         if len(looks) == 1:
+            stray = {**judged["criteria"][0], "criterion": -1}  # a number that names no criterion proves nothing
             judged["criteria"][0]["quote"] = "Answers the request in every way"
+            judged["criteria"].append(stray)
         return judged
 
     provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)

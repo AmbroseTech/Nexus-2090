@@ -350,7 +350,7 @@ class Veritas:
                 judged |= {c.criterion: c for c in (await ask()).criteria if c.criterion in unquoted}
             except NexusError:
                 # A pass stands without the second look. A rejection needs it, so only the review is retried.
-                proven = sum(c.met and i not in unquoted for i, c in judged.items() if i < len(task.acceptance))
+                proven = sum(c.met and i not in unquoted for i, c in judged.items() if i in range(len(task.acceptance)))
                 if proven < self.threshold * len(task.acceptance):
                     raise
         for i, c in enumerate(task.acceptance):
