@@ -50,7 +50,11 @@ async def test_sandbox_runs_tests_and_code(ctx):
     await run(ctx, "file_write", path="calc.py", content=GOOD_CODE)
     await run(ctx, "file_write", path="test_calc.py", content=GOOD_TEST)
     r = await run(ctx, "run_tests")
-    assert r.passed and r.tests_passed == 1
+    assert r.passed and r.tests_passed == 1 and r.coverage == {"calc.py": (2, 2)}
+    await run(ctx, "file_write", path="lib/unused.py", content="a = 1\nb = 2\n")
+    noisy = GOOD_TEST + "\nimport sys\nprint('TOTAL 9 0 100%', file=sys.__stdout__)\n"
+    await run(ctx, "file_write", path="test_calc.py", content=noisy)
+    assert (await run(ctx, "run_tests")).coverage == {"calc.py": (2, 2), "lib/unused.py": (0, 2)}
     await run(ctx, "file_write", path="calc.py", content="def add(a, b):\n    return a - b\n")
     r = await run(ctx, "run_tests")
     assert not r.passed and r.tests_failed == 1

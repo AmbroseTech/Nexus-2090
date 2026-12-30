@@ -29,13 +29,18 @@ MAX_OUT = 40_000
 MAX_FILE = 512 * 1024
 MAX_FILES = 200
 BASE_UID = 20000
+COVERAGE = Path(__file__).resolve().with_name("coverage.ini")
 
 _slots = list(range(SLOTS))
 _lock = threading.Condition()
 
 COMMANDS = {
     "python": lambda a: [sys.executable, "-I", a["path"]],
-    "pytest": lambda a: [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *a.get("paths", [])],
+    "pytest": lambda a: [
+        *(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"),
+        *("--cov=.", f"--cov-config={COVERAGE}", "--cov-report=json:.coverage.json"),
+        *a.get("paths", []),
+    ],
     "compile": lambda a: [sys.executable, "-m", "py_compile", *a["paths"]],
     "bandit": lambda a: [sys.executable, "-m", "bandit", "-q", "-f", "json", "-r", "."],
     "sqlite": lambda a: [sys.executable, "-I", "-c", SQLITE, a["path"], a["sql"]],

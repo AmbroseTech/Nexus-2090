@@ -163,8 +163,17 @@ class TestOut(Out):
     passed: bool
     tests_passed: int
     tests_failed: int
+    coverage: dict[str, tuple[int, int]] = Field(default={}, description="Lines run and total lines, per non-test file")
     exit_code: int
     output: str
+
+
+def parse_coverage(raw: bytes) -> dict[str, tuple[int, int]]:
+    try:
+        files = json.loads(raw)["files"].items()
+        return {f: (int(d["summary"]["covered_lines"]), int(d["summary"]["num_statements"])) for f, d in files}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}
 
 
 def parse_pytest(res: dict) -> TestOut:
@@ -181,6 +190,7 @@ def parse_pytest(res: dict) -> TestOut:
         passed=res["exit_code"] == 0 and ok > 0,
         tests_passed=ok,
         tests_failed=bad,
+        coverage=parse_coverage(res["coverage"]),
         exit_code=res["exit_code"],
         output=out[-3500:],
     )
