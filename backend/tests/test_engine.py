@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from nexus.engine.scheduler import Engine
-from nexus.errors import BudgetExceeded, ModelUnavailable
+from nexus.errors import BudgetExceeded, InvalidOutput, ModelUnavailable
 from nexus.llm.base import Completion
 from nexus.models import (
     AgentMessageRow,
@@ -68,7 +68,7 @@ async def test_complete_mission_with_controlled_failure(sv, db, provider, start,
         ),
         step=agent_steps,
     )
-    provider.delay = 0.02
+    provider.overlap = asyncio.Event()
     mid = await start(fault={"tool": "web_search", "times": 3})
     m = await sv.engine.mission(mid)
     tasks = await rows(db, Task, mid)
@@ -76,7 +76,7 @@ async def test_complete_mission_with_controlled_failure(sv, db, provider, start,
     seen = Counter(await types(db, mid))
     assert len(tasks) == 6  # review and synthesis were added by policy
     assert len({t.agent for t in tasks}) >= 4
-    assert provider.peak >= 2 and seen["agent.spawned"] >= 1
+    assert provider.overlap.is_set() and seen["agent.spawned"] >= 1
     assert seen["fault.injected"] == 3 and seen["tool.retry"] >= 1 and seen["recovery.decided"] >= 1
     kinds = Counter((x.sender, x.recipient, x.kind) for x in await rows(db, AgentMessageRow, mid))
     assert any(k[2] == "handoff" and k[1] == "atlas" for k in kinds)
@@ -217,6 +217,17 @@ async def test_invalid_plan_is_repaired(sv, provider, start):
     mid = await start()
     assert (await sv.engine.mission(mid)).status == "COMPLETED"
     assert "cycle" in [c for c in provider.calls if c["purpose"] == "plan"][1]["messages"][-1]["content"]
+
+
+async def test_own_files_named_as_sources_are_corrected_in_the_same_attempt(db, provider, start, sv):
+    claim = {"claim": "The app works", "sources": ["app.py"]}
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=[finish(findings=[claim]), finish()])
+    mid = await start()
+    t = (await rows(db, Task, mid))[0]
+    assert t.status == "COMPLETED" and t.attempts == 1
+    assert Counter(await types(db, mid))["agent.finish_refused"] == 1
+    retry = [c for c in provider.calls if c["purpose"] == "step"][1]["messages"]
+    assert "not retrieved sources: app.py" in retry[-1]["content"]
 
 
 async def test_cut_off_reply_is_asked_for_in_smaller_pieces(sv, provider, start):
@@ -487,3 +498,39 @@ async def test_rejection_names_unproven_criteria_before_weak_claims(db, provider
     v = next(v for v in await rows(db, Verification, mid) if any(c["name"] == "claim_supported" for c in v.checks))
     claim = next(c["detail"] for c in v.checks if c["name"] == "claim_supported")
     assert v.verdict == "REJECTED" and v.summary.startswith("Answers the request: ") and claim in v.summary
+
+
+async def test_failed_second_look_retries_the_review_and_not_the_work(db, provider, start, sv):
+    looks = []
+
+    def review(messages):
+        looks.append(len(messages))
+        if len(looks) == 2:
+            return InvalidOutput("The reviewer failed")
+        judged = provider._review(messages)
+        if len(looks) == 1:
+            stray = {**judged["criteria"][0], "criterion": -1}  # a number that names no criterion proves nothing
+            judged["criteria"][0]["quote"] = "Answers the request in every way"
+            judged["criteria"].append(stray)
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)
+    mid = await start()
+    assert (await rows(db, Task, mid))[0].status == "COMPLETED"
+    assert looks == [2, 4, 2] and [c["purpose"] for c in provider.calls].count("step") == 1
+    assert [v.verdict for v in await rows(db, Verification, mid)] == ["ACCEPTED"]
+
+
+async def test_spent_budget_stops_an_unproven_review_at_once(db, provider, start, sv):
+    def review(messages):
+        judged = provider._review(messages)
+        if len(messages) > 2:
+            return BudgetExceeded("The model budget is spent")
+        judged["criteria"][0]["quote"] = "Answers the request in every way"
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)
+    mid = await start()
+    t = (await rows(db, Task, mid))[0]
+    assert t.dead_letter and "budget is spent" in t.error
+    assert [c["purpose"] for c in provider.calls].count("step") == 1 and not await rows(db, Verification, mid)
