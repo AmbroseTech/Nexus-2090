@@ -1,4 +1,3 @@
-import contextlib
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -347,9 +346,13 @@ class Veritas:
                     "criterion. If nothing in the deliverable shows a criterion is met, met is false.",
                 },
             ]
-            # The first judgement stands if the second look cannot run, for example when the budget is spent.
-            with contextlib.suppress(NexusError):
+            try:
                 judged |= {c.criterion: c for c in (await ask()).criteria if c.criterion in unquoted}
+            except NexusError:
+                # A pass stands without the second look. A rejection needs it, so only the review is retried.
+                proven = sum(c.met and i not in unquoted for i, c in judged.items() if i < len(task.acceptance))
+                if proven < self.threshold * len(task.acceptance):
+                    raise
         for i, c in enumerate(task.acceptance):
             j = judged.get(i)
             if j is None:

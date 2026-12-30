@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from nexus.engine.scheduler import Engine
-from nexus.errors import BudgetExceeded, ModelUnavailable
+from nexus.errors import BudgetExceeded, InvalidOutput, ModelUnavailable
 from nexus.models import (
     AgentMessageRow,
     Approval,
@@ -475,3 +475,37 @@ async def test_rejection_names_unproven_criteria_before_weak_claims(db, provider
     v = next(v for v in await rows(db, Verification, mid) if any(c["name"] == "claim_supported" for c in v.checks))
     claim = next(c["detail"] for c in v.checks if c["name"] == "claim_supported")
     assert v.verdict == "REJECTED" and v.summary.startswith("Answers the request: ") and claim in v.summary
+
+
+async def test_failed_second_look_retries_the_review_and_not_the_work(db, provider, start, sv):
+    looks = []
+
+    def review(messages):
+        looks.append(len(messages))
+        if len(looks) == 2:
+            return InvalidOutput("The reviewer failed")
+        judged = provider._review(messages)
+        if len(looks) == 1:
+            judged["criteria"][0]["quote"] = "Answers the request in every way"
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)
+    mid = await start()
+    assert (await rows(db, Task, mid))[0].status == "COMPLETED"
+    assert looks == [2, 4, 2] and [c["purpose"] for c in provider.calls].count("step") == 1
+    assert [v.verdict for v in await rows(db, Verification, mid)] == ["ACCEPTED"]
+
+
+async def test_spent_budget_stops_an_unproven_review_at_once(db, provider, start, sv):
+    def review(messages):
+        judged = provider._review(messages)
+        if len(messages) > 2:
+            return BudgetExceeded("The model budget is spent")
+        judged["criteria"][0]["quote"] = "Answers the request in every way"
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)
+    mid = await start()
+    t = (await rows(db, Task, mid))[0]
+    assert t.dead_letter and "budget is spent" in t.error
+    assert [c["purpose"] for c in provider.calls].count("step") == 1 and not await rows(db, Verification, mid)
