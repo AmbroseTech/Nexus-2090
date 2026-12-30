@@ -487,7 +487,7 @@ async def test_reviewer_can_quote_the_tests_veritas_ran(db, provider, start):
         judged = provider._review(messages)
         if "Veritas re-ran" in messages[1]["content"]:
             judged["criteria"][0]["quote"] = (
-                "Veritas re-ran the tests: 1 passed, 0 failed, 100% of lines covered in calc.py"
+                "Veritas re-ran the tests: 1 passed, 0 failed, 100% of lines covered in 1 code file(s)"
             )
         return judged
 
@@ -508,13 +508,13 @@ async def test_coverage_is_judged_on_the_files_of_the_task(db, provider, start):
             use("file_write", path="other.py", content="a = 1\n" * 50),
             use("file_write", path="calc.py", content=GOOD_CODE + "\n\ndef unused():\n    return 1\n"),
             use("file_write", path="test_calc.py", content=GOOD_TEST),
-            finish(files=["calc.py", "test_calc.py"]),
+            finish(files=["./calc.py", "test_calc.py"]),
         ][min(sum(m["role"] == "assistant" for m in messages), 3)]
 
     provider.handlers.update(plan=plan(task("T1", "engineering")), step=steps)
     mid = await start()
     checks = [c for v in await rows(db, Verification, mid) for c in v.checks if c["name"] == "tests_pass"]
-    assert checks[0]["detail"].endswith("75% of lines covered in calc.py")
+    assert checks[0]["detail"].endswith("75% of lines covered in 1 code file(s)")
 
 
 async def test_first_judgement_stands_when_the_second_look_cannot_run(db, provider, start, sv):

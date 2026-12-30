@@ -1,3 +1,4 @@
+import os
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -265,12 +266,12 @@ class Veritas:
                 )
                 r: Any = await self._tool(ctx, "run_tests")
                 tail = "" if r.passed else ": " + r.output[-500:]
-                # A task that only adds tests is measured on the code already in the workspace.
-                measured = {f: n for f, n in r.coverage.items() if f in files} or r.coverage
-                ran, total = (sum(n[i] for n in measured.values()) for i in (0, 1))
-                cover = (
-                    f", {ran * 100 // total}% of lines covered in {', '.join(sorted(measured))[:300]}" if total else ""
-                )
+                # A task that only adds tests is measured on the code already in the workspace. File names are chosen
+                # by the author, so they stay out of this result, which the reviewing model is told to trust.
+                own = {os.path.normpath(f) for f in files}
+                measured = [n for f, n in r.coverage.items() if f in own] or list(r.coverage.values())
+                ran, total = (sum(n[i] for n in measured) for i in (0, 1))
+                cover = f", {ran * 100 // total}% of lines covered in {len(measured)} code file(s)" if total else ""
                 checks.append(
                     check(
                         "tests_pass",
