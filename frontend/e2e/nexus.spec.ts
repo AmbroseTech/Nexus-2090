@@ -12,7 +12,9 @@ const audit = async (page: Page) =>
 
 test('landing page explains the product and leads to sign in', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/intelligent\s+workforce/i)
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toHaveText(/intelligent\s+workforce/i)
+  await expect(heading.locator('..')).toHaveCSS('opacity', '1') // contrast is only meaningful once the intro has faded in
   expect(await audit(page)).toEqual([])
   await page.getByRole('link', { name: /Launch a mission/ }).first().click()
   await expect(page).toHaveURL(/\/login/)
