@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from nexus.engine.scheduler import Engine
-from nexus.errors import ModelUnavailable
+from nexus.errors import BudgetExceeded, ModelUnavailable
 from nexus.llm.base import Completion
 from nexus.models import (
     AgentMessageRow,
@@ -441,3 +441,60 @@ async def test_mission_rows_reopen(db, provider, start, sv):
         m = await s.get(Mission, mid)
     ids = [e.id for e in await rows(db, Event, mid, Event.id)]
     assert m.audit["completed"] and ids == sorted(ids) and len(ids) > 8
+
+
+@pytest.mark.parametrize("second, status", [("real", "COMPLETED"), ("invented", "FAILED"), ("unmet", "FAILED")])
+async def test_reviewer_must_replace_a_quote_that_is_not_in_the_work(db, provider, start, sv, second, status):
+    sv.settings.max_attempts = 1
+
+    def review(messages):
+        judged = provider._review(messages)
+        c = judged["criteria"][0]
+        if len(messages) == 2 or second == "invented":
+            c["quote"] = "Answers the request in every way"
+        elif second == "unmet":
+            c["met"] = False
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish(), review=review)
+    mid = await start()
+    assert (await rows(db, Task, mid))[0].status == status
+    v = (await rows(db, Verification, mid))[0]
+    assert v.verdict == ("ACCEPTED" if status == "COMPLETED" else "REJECTED")
+    assert (v.summary == "All required checks passed") == (status == "COMPLETED") and v.summary != "Accepted"
+    assert [len(c["messages"]) for c in provider.calls if c["purpose"] == "review"][:2] == [2, 4]
+
+
+async def test_first_judgement_stands_when_the_second_look_cannot_run(db, provider, start, sv):
+    def review(messages):
+        judged = provider._review(messages)
+        if len(messages) > 2:
+            return BudgetExceeded("The model budget is spent")
+        judged["criteria"][2]["quote"] = "Answers the request in every way"
+        return judged
+
+    criteria = ["Answers the request", "Is clear", "Is complete"]
+    provider.handlers.update(
+        plan=plan(task("T1", "strategy", acceptance_criteria=criteria)), step=finish(), review=review
+    )
+    mid = await start()
+    t = (await rows(db, Task, mid))[0]
+    v = (await rows(db, Verification, mid))[0]
+    assert t.status == "COMPLETED" and v.verdict == "ACCEPTED" and v.score == 0.667
+
+
+async def test_rejection_names_unproven_criteria_before_weak_claims(db, provider, start, sv, fake_search):
+    sv.settings.max_attempts = 1
+
+    def review(messages):
+        judged = provider._review(messages)
+        judged["criteria"][0]["quote"] = "Answers the request in every way"
+        for c in judged["claims"]:
+            c["supported"] = False
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "research")), step=agent_steps, review=review)
+    mid = await start()
+    v = next(v for v in await rows(db, Verification, mid) if any(c["name"] == "claim_supported" for c in v.checks))
+    claim = next(c["detail"] for c in v.checks if c["name"] == "claim_supported")
+    assert v.verdict == "REJECTED" and v.summary.startswith("Answers the request: ") and claim in v.summary
