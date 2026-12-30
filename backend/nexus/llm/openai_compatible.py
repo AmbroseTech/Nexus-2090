@@ -73,6 +73,7 @@ class OpenAICompatibleProvider:
             usage.get("prompt_tokens"),
             usage.get("completion_tokens"),
             int((time.monotonic() - t0) * 1000),
+            d["choices"][0].get("finish_reason") == "length",
         )
 
     async def _post(self, body: dict[str, Any]) -> httpx.Response:

@@ -153,6 +153,12 @@ class Gateway:
                     validate(value)
                 return value
             except (json.JSONDecodeError, ValidationError, ValueError) as e:
+                if c.truncated:
+                    # Repeating the fragment would only invite the same oversized answer. The request joins the
+                    # last turn because some chat templates reject two user turns in a row.
+                    last = "the reply was cut off at the length limit"
+                    messages[-1] = {**messages[-1], "content": f"{messages[-1]['content']}\n\n{TOO_LONG}"}
+                    continue
                 last = _brief(e)
                 messages += [
                     {"role": "assistant", "content": c.text[:3000]},
@@ -167,6 +173,12 @@ class Gateway:
             return await provider.embed(self.s.embed_model, [t[:6000] for t in texts])
         except (ModelUnavailable, ModelTimeout, NexusError):
             return None
+
+
+TOO_LONG = (
+    "Your last reply was cut off at the length limit, so nothing was saved. Reply again with less than half the "
+    "length. If you were writing a file, write one small module now and the rest in later steps."
+)
 
 
 def _strip_fence(t: str) -> str:

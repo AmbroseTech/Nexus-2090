@@ -98,6 +98,7 @@ class OllamaProvider:
             d.get("prompt_eval_count"),
             d.get("eval_count"),
             int((time.monotonic() - t0) * 1000),
+            d.get("done_reason") == "length",
         )
 
     async def embed(self, model, texts):
