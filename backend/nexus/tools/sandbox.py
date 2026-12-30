@@ -10,6 +10,7 @@ from nexus.security import safe_path
 
 MAX_SYNC_FILE = 512 * 1024
 MAX_SYNC_TOTAL = 5 * 1024 * 1024
+COVERAGE = ".coverage.json"
 
 
 class Sandbox:
@@ -56,6 +57,7 @@ class Sandbox:
             raise ToolFailure(f"Sandbox refused the request: {body.get('error', r.status_code)}")
         changed = body.pop("changed")
         big = body.pop("too_large")
+        body["coverage"] = base64.b64decode(changed.get(COVERAGE, ""))
         if sync_back and big:
             raise ToolFailure(f"Nothing was saved: {', '.join(big)} would exceed {MAX_SYNC_FILE // 1024} KiB")
         body["files_written"] = []

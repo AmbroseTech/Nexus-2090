@@ -486,7 +486,9 @@ async def test_reviewer_can_quote_the_tests_veritas_ran(db, provider, start):
     def review(messages):
         judged = provider._review(messages)
         if "Veritas re-ran" in messages[1]["content"]:
-            judged["criteria"][0]["quote"] = "Veritas re-ran the tests: 1 passed, 0 failed, 100% of the code covered"
+            judged["criteria"][0]["quote"] = (
+                "Veritas re-ran the tests: 1 passed, 0 failed, 100% of lines covered in calc.py"
+            )
         return judged
 
     provider.handlers.update(plan=plan(task("T1", "engineering")), step=agent_steps, review=review)
@@ -496,6 +498,23 @@ async def test_reviewer_can_quote_the_tests_veritas_ran(db, provider, start):
     assert {len(m) for m in reviews} == {2}
     # The result is outside the block that holds the author's own text.
     assert "1 passed, 0 failed" in reviews[0][1]["content"].split("YOUR OWN RESULTS")[1]
+
+
+async def test_coverage_is_judged_on_the_files_of_the_task(db, provider, start):
+    def steps(messages):
+        if "You are Forge" not in messages[0]["content"]:
+            return agent_steps(messages)
+        return [
+            use("file_write", path="other.py", content="a = 1\n" * 50),
+            use("file_write", path="calc.py", content=GOOD_CODE + "\n\ndef unused():\n    return 1\n"),
+            use("file_write", path="test_calc.py", content=GOOD_TEST),
+            finish(files=["calc.py", "test_calc.py"]),
+        ][min(sum(m["role"] == "assistant" for m in messages), 3)]
+
+    provider.handlers.update(plan=plan(task("T1", "engineering")), step=steps)
+    mid = await start()
+    checks = [c for v in await rows(db, Verification, mid) for c in v.checks if c["name"] == "tests_pass"]
+    assert checks[0]["detail"].endswith("75% of lines covered in calc.py")
 
 
 async def test_first_judgement_stands_when_the_second_look_cannot_run(db, provider, start, sv):

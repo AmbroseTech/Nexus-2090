@@ -38,7 +38,7 @@ COMMANDS = {
     "python": lambda a: [sys.executable, "-I", a["path"]],
     "pytest": lambda a: [
         *(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"),
-        *("--cov=.", f"--cov-config={COVERAGE}", "--cov-report=term"),
+        *("--cov=.", f"--cov-config={COVERAGE}", "--cov-report=json:.coverage.json"),
         *a.get("paths", []),
     ],
     "compile": lambda a: [sys.executable, "-m", "py_compile", *a["paths"]],

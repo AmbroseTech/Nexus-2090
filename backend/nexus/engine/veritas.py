@@ -265,7 +265,12 @@ class Veritas:
                 )
                 r: Any = await self._tool(ctx, "run_tests")
                 tail = "" if r.passed else ": " + r.output[-500:]
-                cover = "" if r.coverage is None else f", {r.coverage}% of the code covered"
+                # A task that only adds tests is measured on the code already in the workspace.
+                measured = {f: n for f, n in r.coverage.items() if f in files} or r.coverage
+                ran, total = (sum(n[i] for n in measured.values()) for i in (0, 1))
+                cover = (
+                    f", {ran * 100 // total}% of lines covered in {', '.join(sorted(measured))[:300]}" if total else ""
+                )
                 checks.append(
                     check(
                         "tests_pass",
