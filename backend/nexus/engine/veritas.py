@@ -271,10 +271,12 @@ class Veritas:
                 own = {os.path.normpath(f) for f in files}
                 mine = [n for f, n in r.coverage.items() if f in own]
                 measured = mine or list(r.coverage.values())
-                scope = "delivered by this task" if mine else "in the whole workspace, none delivered by this task"
+                scope = "delivered by this task" if mine else "in the whole workspace, none of them from this task"
                 ran, total = (sum(n[i] for n in measured) for i in (0, 1))
                 cover = (
-                    f", {ran * 100 // total}% of lines covered in {len(measured)} code file(s) {scope}" if total else ""
+                    f", {ran * 100 // total}% of lines covered in {len(measured)} Python file(s) {scope}"
+                    if total
+                    else ""
                 )
                 checks.append(
                     check(
