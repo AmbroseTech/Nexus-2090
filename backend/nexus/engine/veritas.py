@@ -71,6 +71,9 @@ def verdict(checks: list[dict[str, Any]], threshold: float) -> tuple[bool, float
     return not hard_fail and score >= threshold, round(score, 3)
 
 
+REPRODUCED = ("tests_pass", "scan_reproduced")
+
+
 class Veritas:
     """Independent verification. Sees the assignment and the deliverable, never the author's reasoning."""
 
@@ -83,7 +86,7 @@ class Veritas:
             raise ValueError("Veritas cannot verify its own work")
         checks = await self._objective(mission, task, upstream, ctx)
         if not any(c["hard"] and c["status"] == "fail" for c in checks):
-            checks += await self._judged(mission, task, ctx)
+            checks += await self._judged(mission, task, ctx, [c["detail"] for c in checks if c["name"] in REPRODUCED])
         ok, score = verdict(checks, self.threshold)
         failed = [c["detail"] for c in checks if c["status"] == "fail"]
         if not ok:
@@ -262,11 +265,12 @@ class Veritas:
                 )
                 r: Any = await self._tool(ctx, "run_tests")
                 tail = "" if r.passed else ": " + r.output[-500:]
+                cover = "" if r.coverage is None else f", {r.coverage}% of the code covered"
                 checks.append(
                     check(
                         "tests_pass",
                         r.passed,
-                        f"Veritas re-ran the tests: {r.tests_passed} passed, {r.tests_failed} failed{tail}",
+                        f"Veritas re-ran the tests: {r.tests_passed} passed, {r.tests_failed} failed{cover}{tail}",
                     )
                 )
         return checks
@@ -285,7 +289,7 @@ class Veritas:
             )
         ]
 
-    async def _judged(self, mission: Mission, task: Task, ctx: ToolContext) -> list[dict]:
+    async def _judged(self, mission: Mission, task: Task, ctx: ToolContext, reproduced: list[str]) -> list[dict]:
         out = task.output
         sources = await self._sources(mission.id)
         text = out.get("report", "")
@@ -306,9 +310,11 @@ class Veritas:
         prompt = (
             f"ASSIGNMENT: {task.title}\n{task.description}\n\nACCEPTANCE CRITERIA:\n{crit}\n\n"
             + wrap_untrusted(shown, "deliverable")
+            + ("\n\nYOUR OWN RESULTS, from running the work yourself:\n" + "\n".join(reproduced) if reproduced else "")
             + "\n\nFor every criterion give its number, copy one short exact quote (5 to 20 words) from the deliverable "
-            "that shows it is met, give a short reason, and then decide met true or false. Simulated, canned or "
-            "placeholder behaviour does not meet a criterion that asks for the real thing."
+            "or from your own results that shows it is met, give a short reason, and then decide met true or false. "
+            "Simulated, canned or placeholder behaviour does not meet a criterion that asks for the real thing. A test "
+            "result or coverage figure needs a recorded result or your own; the author saying so is not enough."
         )
         if claims:
             prompt += (
@@ -332,18 +338,19 @@ class Veritas:
                 max_tokens=1400,
             )
 
+        evidence = "\n".join([shown, *reproduced])
         r = await ask()
         checks = []
         judged = {c.criterion: c for c in r.criteria}
-        unquoted = [i for i, c in judged.items() if c.met and not quote_found(c.quote, shown)]
+        unquoted = [i for i, c in judged.items() if c.met and not quote_found(c.quote, evidence)]
         if unquoted:
             messages += [
                 {"role": "assistant", "content": r.model_dump_json()},
                 {
                     "role": "user",
-                    "content": f"Your quotes for criteria {', '.join(map(str, unquoted))} are not in the deliverable. "
-                    "Judge those criteria again. Copy the quote word for word from the deliverable, not from the "
-                    "criterion. If nothing in the deliverable shows a criterion is met, met is false.",
+                    "content": f"Your quotes for criteria {', '.join(map(str, unquoted))} are not in the work. "
+                    "Judge those criteria again. Copy the quote word for word from the deliverable or your own "
+                    "results, not from the criterion. If nothing there shows a criterion is met, met is false.",
                 },
             ]
             try:
@@ -357,7 +364,7 @@ class Veritas:
             j = judged.get(i)
             if j is None:
                 checks.append(check("criterion", None, f"{c}: not judged", hard=False))
-            elif j.met and not quote_found(j.quote, shown):
+            elif j.met and not quote_found(j.quote, evidence):
                 checks.append(
                     check(
                         "criterion",

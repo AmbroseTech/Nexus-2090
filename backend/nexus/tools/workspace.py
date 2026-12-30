@@ -163,6 +163,7 @@ class TestOut(Out):
     passed: bool
     tests_passed: int
     tests_failed: int
+    coverage: int | None = Field(default=None, description="Percent of non-test code the tests ran")
     exit_code: int
     output: str
 
@@ -176,11 +177,13 @@ def parse_pytest(res: dict) -> TestOut:
         m = re.search(rf"(\d+) {w}", line)
         return int(m.group(1)) if m else 0
 
+    cov = re.search(r"^TOTAL\s.*?(\d+)%\s*$", out, re.M)
     ok, bad = count("passed"), count("failed") + count("errors?")
     return TestOut(
         passed=res["exit_code"] == 0 and ok > 0,
         tests_passed=ok,
         tests_failed=bad,
+        coverage=int(cov.group(1)) if cov else None,
         exit_code=res["exit_code"],
         output=out[-3500:],
     )

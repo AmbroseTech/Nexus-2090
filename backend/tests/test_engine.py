@@ -465,6 +465,22 @@ async def test_reviewer_must_replace_a_quote_that_is_not_in_the_work(db, provide
     assert [len(c["messages"]) for c in provider.calls if c["purpose"] == "review"][:2] == [2, 4]
 
 
+async def test_reviewer_can_quote_the_tests_veritas_ran(db, provider, start):
+    def review(messages):
+        judged = provider._review(messages)
+        if "Veritas re-ran" in messages[1]["content"]:
+            judged["criteria"][0]["quote"] = "Veritas re-ran the tests: 1 passed, 0 failed, 100% of the code covered"
+        return judged
+
+    provider.handlers.update(plan=plan(task("T1", "engineering")), step=agent_steps, review=review)
+    mid = await start()
+    assert (await rows(db, Task, mid))[0].status == "COMPLETED"
+    reviews = [c["messages"] for c in provider.calls if c["purpose"] == "review"]
+    assert {len(m) for m in reviews} == {2}
+    # The result is outside the block that holds the author's own text.
+    assert "1 passed, 0 failed" in reviews[0][1]["content"].split("YOUR OWN RESULTS")[1]
+
+
 async def test_first_judgement_stands_when_the_second_look_cannot_run(db, provider, start, sv):
     def review(messages):
         judged = provider._review(messages)
