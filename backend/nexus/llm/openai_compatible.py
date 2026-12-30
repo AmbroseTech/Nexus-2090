@@ -1,3 +1,5 @@
+import asyncio
+import json
 import time
 from typing import Any
 
@@ -39,22 +41,26 @@ class OpenAICompatibleProvider:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if "gpt-oss" in model:
+            body["reasoning_effort"] = "low"  # leaves more of max_tokens for the answer
         if schema:
             body["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": "output", "schema": schema},
             }
         t0 = time.monotonic()
-        try:
-            r = await self.client.post("chat/completions", json=body)
-        except httpx.TimeoutException as e:
-            raise ModelTimeout("Endpoint did not answer in time") from e
-        except httpx.HTTPError as e:
-            raise ModelUnavailable(f"Endpoint is unreachable: {type(e).__name__}") from e
+        r = await self._post(body)
+        if r.status_code == 400 and schema:
+            # The endpoint refused the schema or the output did not match it. Ask for plain JSON instead;
+            # the gateway still validates the result and asks for repairs.
+            note = f"Answer with one JSON object that matches this JSON schema: {json.dumps(schema)}"
+            body["messages"] = [*messages, {"role": "system", "content": note}]
+            body["response_format"] = {"type": "json_object"}
+            r = await self._post(body)
         if r.status_code == 429:
             raise RateLimited("Endpoint rate limit reached", _retry_after(r))
         if r.status_code >= 400:
-            raise ModelUnavailable(f"Endpoint returned HTTP {r.status_code}")
+            raise ModelUnavailable(f"Endpoint returned HTTP {r.status_code}: {_reason(r)}")
         d = r.json()
         text = (d["choices"][0]["message"].get("content") or "") if d.get("choices") else ""
         if not text.strip():
@@ -70,8 +76,31 @@ class OpenAICompatibleProvider:
             d["choices"][0].get("finish_reason") == "length",
         )
 
+    async def _post(self, body: dict[str, Any]) -> httpx.Response:
+        """Send a chat request, waiting out short rate limits."""
+        for attempt in range(5):
+            try:
+                r = await self.client.post("chat/completions", json=body)
+            except httpx.TimeoutException as e:
+                raise ModelTimeout("Endpoint did not answer in time") from e
+            except httpx.HTTPError as e:
+                raise ModelUnavailable(f"Endpoint is unreachable: {type(e).__name__}") from e
+            wait = _retry_after(r) or 20.0
+            # A long wait means a daily limit, so report it instead of hanging.
+            if r.status_code != 429 or wait > 90 or attempt == 4:
+                break
+            await asyncio.sleep(wait + 1)
+        return r
+
     async def embed(self, model, texts):
         raise ModelUnavailable("Embeddings are served by Ollama")
+
+
+def _reason(r: httpx.Response) -> str:
+    try:
+        return str(r.json()["error"]["message"])[:300]
+    except (KeyError, TypeError, ValueError):
+        return "no reason given"
 
 
 def _retry_after(r: httpx.Response) -> float | None:
