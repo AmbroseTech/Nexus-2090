@@ -269,9 +269,13 @@ class Veritas:
                 # A task that only adds tests is measured on the code already in the workspace. File names are chosen
                 # by the author, so they stay out of this result, which the reviewing model is told to trust.
                 own = {os.path.normpath(f) for f in files}
-                measured = [n for f, n in r.coverage.items() if f in own] or list(r.coverage.values())
+                mine = [n for f, n in r.coverage.items() if f in own]
+                measured = mine or list(r.coverage.values())
+                scope = "delivered by this task" if mine else "in the whole workspace, none delivered by this task"
                 ran, total = (sum(n[i] for n in measured) for i in (0, 1))
-                cover = f", {ran * 100 // total}% of lines covered in {len(measured)} code file(s)" if total else ""
+                cover = (
+                    f", {ran * 100 // total}% of lines covered in {len(measured)} code file(s) {scope}" if total else ""
+                )
                 checks.append(
                     check(
                         "tests_pass",
