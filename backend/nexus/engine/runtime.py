@@ -33,6 +33,7 @@ from nexus.tools.registry import TOOLS
 
 TOOL_RETRIES = 2
 OBSERVATION = 3200
+EDITS = ("file_write", "file_delete")
 
 
 class Interrupted(Exception):
@@ -210,6 +211,9 @@ class Runtime:
                         mission.id, "guard.loop", f"Repeated {name} call stopped", agent=spec.id, task_id=task.id
                     )
                 else:
+                    if name in EDITS and sig not in seen:
+                        # The files changed, so running or reading them again can give a new answer.
+                        seen = [x for x in seen if json.loads(x)[0] in EDITS]
                     seen.append(sig)
                     observation = await self._call(
                         mission,
