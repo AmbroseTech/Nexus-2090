@@ -249,6 +249,23 @@ async def test_loop_guard_and_step_limit(db, provider, start, sv):
     assert seen["guard.loop"] >= 1 and seen["task.dead_letter"] == 1
 
 
+async def test_tests_can_run_again_after_each_edit_but_not_without_one(db, provider, start, sv):
+    def write(n):
+        return use("file_write", path="calc.py", content=f"{GOOD_CODE}\n# {n}\n")
+
+    look = use("file_list")
+    provider.handlers.update(
+        plan=plan(task("T1", "strategy")),
+        step=[write(1), look, look, write(2), look, look, write(2), look, finish()],
+    )
+    sv.settings.max_steps_per_task = 12
+    mid = await start()
+    calls = Counter(c.tool for c in await rows(db, ToolCall, mid))
+    assert (await rows(db, Task, mid))[0].status == "COMPLETED"
+    # Two more after a real edit; writing the same content again earns none.
+    assert calls["file_list"] == 4 and Counter(await types(db, mid))["guard.loop"] == 1
+
+
 async def test_budget_stops_the_mission(db, provider, start, sv):
     sv.settings.max_tokens_per_mission = 20
     provider.handlers.update(plan=plan(task("T1", "strategy")), step=finish())
